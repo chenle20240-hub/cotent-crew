@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Content Crew - 多 Agent 内容创作团队</title>
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface2: #1c2333; --border: #30363d;
+      --text: #e6edf3; --text2: #8b949e; --accent: #58a6ff; --accent2: #79c0ff;
+      --green: #3fb950; --yellow: #d29922; --red: #f85149; --cyan: #39d5cf;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 28px; display: flex; align-items: center; gap: 12px; }
+    .header h1 { font-size: 19px; font-weight: 700; color: var(--accent); }
+    .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+
+    .container { display: flex; height: calc(100vh - 53px); }
+
+    /* ── Left Panel ── */
+    .left { width: 370px; min-width: 370px; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; }
+    .section { padding: 20px 22px; }
+    .section-title { font-size: 11px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 14px; }
+
+    .fg { margin-bottom: 12px; }
+    .fg label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; font-weight: 500; }
+    .fg input, .fg textarea, .fg select {
+      width: 100%; padding: 9px 12px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 13px; outline: none; transition: border-color .2s;
+    }
+    .fg input:focus, .fg textarea:focus { border-color: var(--accent); }
+    .fg textarea { resize: vertical; min-height: 48px; font-family: inherit; }
+
+    .btn { padding: 9px 16px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent2); }
+    .btn-sm { padding: 6px 13px; font-size: 12px; border-radius: 6px; }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text2); }
+    .btn-outline:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { opacity: .85; }
+    .btn-yellow { background: var(--yellow); color: #fff; }
+    .btn-yellow:hover:not(:disabled) { opacity: .85; }
+    .btn-red { background: rgba(248,81,73,.1); color: var(--red); border: 1px solid rgba(248,81,73,.3); }
+    .btn-red:hover:not(:disabled) { background: rgba(248,81,73,.2); }
+
+    /* ── Pipeline Steps ── */
+    .steps { display: flex; flex-direction: column; gap: 5px; }
+    .step { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 10px; background: var(--surface2); border: 1px solid transparent; transition: all .25s; cursor: pointer; }
+    .step:hover { background: #242d3d; }
+    .step.active { border-color: var(--accent); background: rgba(88,166,255,.06); }
+    .step.done { border-color: rgba(63,185,80,.35); background: rgba(63,185,80,.06); }
+    .step.running { border-color: var(--accent); background: rgba(88,166,255,.06); }
+    .step.error { border-color: var(--red); background: rgba(248,81,73,.06); }
+    .step-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; background: #21262d; }
+    .step.running .step-icon { background: var(--accent); color: #fff; }
+    .step.done .step-icon { background: var(--green); color: #fff; }
+    .step-body { flex: 1; min-width: 0; }
+    .step-name { font-size: 13px; font-weight: 600; }
+    .step-msg { font-size: 11px; color: var(--text2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .step.running .step-msg { color: var(--accent); }
+    .step.done .step-msg { color: var(--green); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 14px; height: 14px; border: 2px solid rgba(88,166,255,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+
+    /* ── Log Panel ── */
+    .log-section { border-top: 1px solid var(--border); padding: 14px 22px; flex: 1; overflow-y: auto; min-height: 100px; background: var(--bg); }
+    .log-line { font-family: "SF Mono", "Fira Code", monospace; font-size: 11px; line-height: 1.85; display: flex; gap: 8px; }
+    .log-time { color: var(--text2); flex-shrink: 0; }
+    .log-tag { font-weight: 600; min-width: 62px; flex-shrink: 0; }
+    .log-tag.planner { color: var(--cyan); }
+    .log-tag.writer { color: var(--accent); }
+    .log-tag.reviewer { color: var(--yellow); }
+    .log-tag.optimizer { color: var(--green); }
+    .log-tag.pipeline { color: var(--text2); }
+
+    /* ── Right Panel ── */
+    .right { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+
+    .agent-panel { display: none; flex-direction: column; height: 100%; }
+    .agent-panel.active { display: flex; }
+    .agent-header { padding: 16px 24px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 10px; }
+    .agent-header h2 { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .agent-header-right { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .agent-body { flex: 1; overflow-y: auto; padding: 24px; }
+
+    /* Content rendering */
+    .md-body { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; line-height: 1.85; font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .md-body h1 { font-size: 22px; margin: 18px 0 12px; line-height: 1.4; color: var(--text); }
+    .md-body h2 { font-size: 18px; margin: 22px 0 10px; color: var(--accent); }
+    .md-body h3 { font-size: 15px; margin: 16px 0 6px; color: var(--cyan); }
+    .md-body p { margin: 7px 0; }
+    .md-body ul, .md-body ol { padding-left: 20px; margin: 5px 0; }
+    .md-body li { margin: 3px 0; }
+    .md-body blockquote { border-left: 3px solid var(--accent); padding: 6px 14px; margin: 8px 0; color: var(--text2); background: var(--surface2); border-radius: 0 8px 8px 0; }
+    .md-body strong { color: var(--accent); }
+    .md-body table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    .md-body th, .md-body td { border: 1px solid var(--border); padding: 8px 11px; text-align: left; font-size: 12.5px; }
+    .md-body th { background: var(--surface2); font-weight: 600; }
+    .md-body hr { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+
+    /* Review card */
+    .review-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .review-card h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+    .score { display: inline-flex; align-items: center; padding: 4px 14px; border-radius: 20px; font-size: 14px; font-weight: 700; }
+    .score.pass { background: rgba(63,185,80,.15); color: var(--green); }
+    .score.fail { background: rgba(210,153,34,.15); color: var(--yellow); }
+    .rv-list { list-style: none; padding: 0; }
+    .rv-list li { padding: 4px 0; font-size: 13px; display: flex; gap: 8px; line-height: 1.6; }
+
+    .empty-msg { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text2); text-align: center; gap: 10px; }
+    .empty-msg .ico { font-size: 38px; opacity: .3; }
+
+    .loading-box { text-align: center; padding: 60px; color: var(--text2); }
+    .loading-box .spinner { margin: 0 auto 12px; width: 22px; height: 22px; border-width: 3px; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Content Crew</h1>
+  <span class="badge">多 Agent 内容创作团队</span>
+</div>
+
+<div class="container">
+  <!-- ── Left ── -->
+  <div class="left">
+    <div class="section">
+      <div class="section-title">创作设置</div>
+      <div class="fg"><label>文章主题 *</label><input id="topic" placeholder="例如：AI如何改变内容创作"></div>
+      <div class="fg"><label>写作风格</label>
+        <select id="style">
+          <option value="专业且易读">专业且易读</option>
+          <option value="轻松幽默">轻松幽默</option>
+          <option value="学术严谨">学术严谨</option>
+          <option value="故事化叙事">故事化叙事</option>
+          <option value="简洁商务">简洁商务</option>
+        </select>
+      </div>
+      <div class="fg"><label>额外要求</label><textarea id="requirements" placeholder="例如：面向职场新人，2000字以内"></textarea></div>
+      <button class="btn btn-primary" id="btnStart" onclick="startPipeline()">开始创作</button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">流水线</div>
+      <div class="steps">
+        <div class="step" id="s-planner" onclick="showPanel('planner')"><div class="step-icon">📋</div><div class="step-body"><div class="step-name">策划 Agent</div><div class="step-msg" id="sm-planner">等待开始</div></div></div>
+        <div class="step" id="s-writer" onclick="showPanel('writer')"><div class="step-icon">✍️</div><div class="step-body"><div class="step-name">写作 Agent</div><div class="step-msg" id="sm-writer">等待大纲</div></div></div>
+        <div class="step" id="s-reviewer" onclick="showPanel('reviewer')"><div class="step-icon">🔍</div><div class="step-body"><div class="step-name">审稿 Agent</div><div class="step-msg" id="sm-reviewer">等待初稿</div></div></div>
+        <div class="step" id="s-optimizer" onclick="showPanel('optimizer')"><div class="step-icon">✨</div><div class="step-body"><div class="step-name">优化 Agent</div><div class="step-msg" id="sm-optimizer">等待审核</div></div></div>
+      </div>
+    </div>
+
+    <div class="log-section">
+      <div class="section-title">运行日志</div>
+      <div id="logBox"></div>
+    </div>
+  </div>
+
+  <!-- ── Right ── -->
+  <div class="right">
+    <!-- Welcome -->
+    <div class="agent-panel active" id="p-welcome">
+      <div class="agent-body"><div class="empty-msg"><div class="ico">🚀</div><p style="font-size:14px;font-weight:600;">输入主题，开始创作</p><p style="font-size:12px;">4 个 Agent 将自动协作完成全流程</p></div></div>
+    </div>
+
+    <!-- Planner -->
+    <div class="agent-panel" id="p-planner">
+      <div class="agent-header"><h2>📋 策划 Agent — 大纲</h2><div class="agent-header-right" id="act-planner"></div></div>
+      <div class="agent-body">
+        <div class="loading-box" id="planner-loading" style="display:none"><div class="spinner"></div>正在生成大纲...</div>
+        <div class="md-body" id="planner-content" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Writer -->
+    <div class="agent-panel" id="p-writer">
+      <div class="agent-header"><h2>✍️ 写作 Agent — 文章</h2><div class="agent-header-right" id="act-writer"></div></div>
+      <div class="agent-body">
+        <div class="loading-box" id="writer-loading" style="display:none"><div class="spinner"></div>正在撰写文章...</div>
+        <div class="md-body" id="writer-content" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Reviewer -->
+    <div class="agent-panel" id="p-reviewer">
+      <div class="agent-header"><h2>🔍 审稿 Agent — 审查报告</h2><div class="agent-header-right" id="act-reviewer"></div></div>
+      <div class="agent-body">
+        <div class="loading-box" id="reviewer-loading" style="display:none"><div class="spinner"></div>正在审查文章...</div>
+        <div id="reviewer-content" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Optimizer -->
+    <div class="agent-panel" id="p-optimizer">
+      <div class="agent-header"><h2>✨ 优化 Agent — 最终成品</h2><div class="agent-header-right" id="act-optimizer"></div></div>
+      <div class="agent-body">
+        <div class="loading-box" id="optimizer-loading" style="display:none"><div class="spinner"></div>正在润色优化...</div>
+        <div class="md-body" id="optimizer-content" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let taskId = null;
+let currentES = null;
+
+/* ── Markdown renderer ── */
+function md(text) {
+  if (!text) return '';
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>')
+    .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+    .replace(/^---+$/gm, '<hr>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>');
+}
+
+/* ── UI helpers ── */
+function showPanel(name) {
+  document.querySelectorAll('.agent-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('p-' + name).classList.add('active');
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  const s = document.getElementById('s-' + name);
+  if (s && !s.classList.contains('running') && !s.classList.contains('done')) s.classList.add('active');
+}
+
+function setStepState(agent, state, msg) {
+  const el = document.getElementById('s-' + agent);
+  const msgEl = document.getElementById('sm-' + agent);
+  if (!el) return;
+  el.classList.remove('running', 'done', 'error', 'active');
+  if (state) el.classList.add(state);
+  if (msg) msgEl.textContent = msg;
+}
+
+function addLog(agent, msg) {
+  const box = document.getElementById('logBox');
+  const t = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+  box.insertAdjacentHTML('beforeend', `<div class="log-line"><span class="log-time">${t}</span><span class="log-tag ${agent}">${agent}</span><span>${msg}</span></div>`);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setLoading(agent, on) {
+  document.getElementById(agent + '-loading').style.display = on ? 'block' : 'none';
+  if (on) {
+    const c = document.getElementById(agent + '-content');
+    if (c) c.style.display = 'none';
+  }
+}
+
+function setActions(agent, buttons) {
+  document.getElementById('act-' + agent).innerHTML = buttons.map(b =>
+    `<button class="btn btn-sm ${b.cls}" onclick="${b.action}" ${b.disabled ? 'disabled' : ''}>${b.label}</button>`
+  ).join('');
+}
+
+/* ── Auto-advance: trigger next step automatically ── */
+function autoAdvance(agent) {
+  if (agent === 'planner') {
+    addLog('pipeline', '大纲完成，自动开始写作...');
+    doAction('write');
+  } else if (agent === 'writer') {
+    addLog('pipeline', '初稿完成，自动提交审稿...');
+    doAction('review');
+  } else if (agent === 'reviewer') {
+    addLog('pipeline', '审稿完成，自动进入优化...');
+    doAction('optimize');
+  }
+}
+
+/* ── SSE listener ── */
+function listenSSE() {
+  if (currentES) currentES.close();
+  currentES = new EventSource('/api/task/' + taskId + '/stream');
+
+  currentES.onmessage = function(e) {
+    const evt = JSON.parse(e.data);
+    if (evt.type === 'step_done' || evt.type === 'timeout') {
+      currentES.close();
+      currentES = null;
+      document.getElementById('btnStart').disabled = false;
+      return;
+    }
+    if (evt.type === 'log') {
+      addLog(evt.agent, evt.message);
+      setStepState(evt.agent, 'running', evt.message);
+      setLoading(evt.agent, true);
+      showPanel(evt.agent);
+    }
+    if (evt.type === 'result') {
+      addLog(evt.agent, evt.message);
+      onResult(evt.agent, evt.message, evt.content);
+    }
+    if (evt.type === 'error') {
+      addLog(evt.agent, '❌ ' + evt.message);
+      setStepState(evt.agent, 'error', '出错: ' + evt.message);
+      setLoading(evt.agent, false);
+      document.getElementById('btnStart').disabled = false;
+    }
+  };
+
+  currentES.onerror = function() { currentES.close(); currentES = null; document.getElementById('btnStart').disabled = false; };
+}
+
+/* ── Handle agent results ── */
+function onResult(agent, message, content) {
+  setLoading(agent, false);
+  setStepState(agent, 'done', message);
+
+  if (agent === 'planner') {
+    document.getElementById('planner-content').style.display = 'block';
+    document.getElementById('planner-content').innerHTML = md(content);
+    setActions('planner', [
+      { label: '重新生成', cls: 'btn-outline', action: 'doAction("replan")' },
+    ]);
+    // Auto-advance to writer
+    autoAdvance('planner');
+  }
+
+  if (agent === 'writer') {
+    document.getElementById('writer-content').style.display = 'block';
+    document.getElementById('writer-content').innerHTML = md(content);
+    setActions('writer', [
+      { label: '重写', cls: 'btn-outline', action: 'doAction("rewrite")' },
+    ]);
+    // Auto-advance to reviewer
+    autoAdvance('writer');
+  }
+
+  if (agent === 'reviewer') {
+    const review = JSON.parse(content);
+    const isPass = review.verdict === 'pass';
+    document.getElementById('reviewer-content').style.display = 'block';
+    document.getElementById('reviewer-content').innerHTML = renderReview(review);
+    const btns = [
+      { label: '重新审稿', cls: 'btn-outline', action: 'doAction("rereview")' },
+    ];
+    if (!isPass) btns.push({ label: '根据意见修改', cls: 'btn-yellow', action: 'doAction("revise")' });
+    btns.push({ label: '重写文章', cls: 'btn-red', action: 'doAction("rewrite")' });
+    setActions('reviewer', btns);
+    // Auto-advance to optimizer
+    autoAdvance('reviewer');
+  }
+
+  if (agent === 'optimizer') {
+    document.getElementById('optimizer-content').style.display = 'block';
+    document.getElementById('optimizer-content').innerHTML = md(content);
+    setActions('optimizer', [
+      { label: '复制全文', cls: 'btn-green', action: 'copyFinal()' },
+      { label: '重新优化', cls: 'btn-outline', action: 'doAction("optimize")' },
+    ]);
+    window._finalRaw = content;
+    addLog('pipeline', '全部完成！');
+  }
+}
+
+function renderReview(r) {
+  const isPass = r.verdict === 'pass';
+  let html = `<div class="review-card"><h3><span class="score ${isPass ? 'pass' : 'fail'}">${r.score}/10 ${isPass ? 'PASS' : 'REVISE'}</span></h3>`;
+  if (r.strengths?.length) html += `<p style="font-weight:600;margin-bottom:6px;color:var(--green)">优点</p><ul class="rv-list">${r.strengths.map(s => `<li><span style="color:var(--green)">+</span> ${s}</li>`).join('')}</ul>`;
+  if (r.issues?.length) html += `<p style="font-weight:600;margin:10px 0 6px;color:var(--yellow)">问题</p><ul class="rv-list">${r.issues.map(s => `<li><span style="color:var(--yellow)">!</span> ${s}</li>`).join('')}</ul>`;
+  if (r.feedback) html += `<p style="font-weight:600;margin:10px 0 6px;color:var(--text2)">修改建议</p><p style="font-size:13px;line-height:1.7">${r.feedback}</p>`;
+  return html + '</div>';
+}
+
+/* ── Trigger actions ── */
+function doAction(action) {
+  fetch('/api/task/' + taskId + '/action', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action})
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { addLog('pipeline', '操作失败: ' + data.error); return; }
+    listenSSE();
+  })
+  .catch(err => addLog('pipeline', '请求失败: ' + err.message));
+}
+
+/* ── Start ── */
+function startPipeline() {
+  const topic = document.getElementById('topic').value.trim();
+  if (!topic) { document.getElementById('topic').focus(); return; }
+
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('logBox').innerHTML = '';
+  ['planner','writer','reviewer','optimizer'].forEach(a => {
+    setStepState(a, '', a === 'planner' ? '等待开始' : '等待中');
+    setLoading(a, false);
+    setActions(a, []);
+    const c = document.getElementById(a + '-content');
+    if (c) { c.style.display = 'none'; c.innerHTML = ''; }
+  });
+  if (document.getElementById('reviewer-content')) document.getElementById('reviewer-content').innerHTML = '';
+
+  fetch('/api/start', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ topic, style: document.getElementById('style').value, requirements: document.getElementById('requirements').value })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { alert(data.error); document.getElementById('btnStart').disabled = false; return; }
+    taskId = data.task_id;
+    addLog('pipeline', '任务创建成功，开始策划...');
+    listenSSE();
+  })
+  .catch(err => { alert(err.message); document.getElementById('btnStart').disabled = false; });
+}
+
+function copyFinal() {
+  const text = window._finalRaw || '';
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btns = document.querySelectorAll('#act-optimizer .btn-green');
+    if (btns[0]) { btns[0].textContent = '已复制!'; setTimeout(() => btns[0].textContent = '复制全文', 1500); }
+  });
+}
+</script>
+</body>
+</html>
